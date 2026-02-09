@@ -1,0 +1,332 @@
+{
+  "type": "vector.function",
+  "description": "Rank startup ideas by problem-solution fit strength. Evaluates five dimensions: problem reality (does the problem exist?), problem intensity (how painful is it?), solution directness (does it address root causes?), founder domain expertise (does the founder understand the space?), and solution elegance (is it the natural answer?). Returns a probability distribution where higher scores indicate stronger problem-solution fit.",
+  "input_schema": {
+    "type": "object",
+    "description": "Input for ranking startup ideas by problem-solution fit strength",
+    "properties": {
+      "items": {
+        "type": "array",
+        "description": "Array of startup ideas to rank by problem-solution fit. Each item contains what the company will make and why the founder chose this idea.",
+        "minItems": 2,
+        "items": {
+          "type": "object",
+          "description": "A startup idea with solution description and founder motivation",
+          "properties": {
+            "what_company_will_make": {
+              "type": "string",
+              "description": "Description of the product or solution the company will build"
+            },
+            "why_pick_idea": {
+              "type": "string",
+              "description": "The founder's reasoning for choosing this particular idea, revealing domain expertise and personal connection"
+            }
+          },
+          "required": [
+            "what_company_will_make",
+            "why_pick_idea"
+          ]
+        }
+      }
+    },
+    "required": [
+      "items"
+    ]
+  },
+  "input_maps": [
+    {
+      "$starlark": "input['items']"
+    }
+  ],
+  "tasks": [
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing PROBLEM REALITY. Evaluate whether the problem described actually exists in identifiable people's lives.\n\nConsider:\n- Does the description point to specific, observable pain points experienced by real people?\n- Is the problem described with enough texture that we can imagine when and where it occurs?\n- Is there evidence of workarounds, hacks, or suboptimal behaviors that reveal the problem's existence?\n- Does the articulation suggest the founder discovered this problem through observation rather than theorizing?\n\nKey signals:\n- Specific behaviors mentioned (e.g., 'sales teams spend 40% of time on data entry') = higher score\n- Vague assertions (e.g., 'businesses need efficiency') = lower score\n- References to existing workarounds or coping behaviors = higher score\n- Abstract, theoretical problem descriptions = lower score\n\nRate on a 5-point scale:\n1 = CRITICAL WEAKNESS - Problem appears invented or exists only in founder's mind\n2 = SIGNIFICANT CONCERN - Vague problem with little evidence of real-world existence\n3 = ADEQUATE - Problem seems plausible but lacks concrete evidence\n4 = STRONG - Clear evidence of a real problem affecting identifiable people\n5 = EXCEPTIONAL - Vivid, specific problem with abundant behavioral evidence"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'WHAT THE COMPANY WILL MAKE:\\n' + map['what_company_will_make'] + '\\n\\nWHY THE FOUNDER PICKED THIS IDEA:\\n' + map['why_pick_idea']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "1 - CRITICAL WEAKNESS: The problem appears invented or exists only in the founder's mind. No evidence of real people experiencing this issue."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "2 - SIGNIFICANT CONCERN: Vague problem description with little evidence of real-world existence. Sounds theoretical."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "3 - ADEQUATE: Problem seems plausible but lacks concrete evidence. Could be real but not convincingly demonstrated."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "4 - STRONG: Clear evidence of a real problem affecting identifiable people. Specific and observable."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "5 - EXCEPTIONAL: Vivid, specific problem with abundant behavioral evidence. Clearly discovered through observation."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 1 + o['scores'][1] * 2 + o['scores'][2] * 3 + o['scores'][3] * 4 + o['scores'][4] * 5 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing PROBLEM INTENSITY. Evaluate how urgent, severe, and painful the problem is.\n\nConsider:\n- How often does this problem occur? Daily pain vs occasional inconvenience?\n- What are the consequences when this problem occurs? Does it cost significant money, time, or reputation?\n- How urgently must the problem be resolved when it occurs?\n- What do people currently spend (time, money, energy) coping with this problem?\n- Does the problem create frustration, anxiety, or other emotional pain?\n\nKey signals:\n- Daily, high-frequency problems = higher score\n- Significant quantifiable costs mentioned = higher score\n- Time-sensitive, urgent problems = higher score\n- Evidence of high coping costs = higher score\n- Emotional language about the pain = higher score\n- Rare, occasional inconveniences = lower score\n- Minor irritations with no real cost = lower score\n\nRate on a 5-point scale:\n1 = CRITICAL WEAKNESS - Background noise; barely noticed, easily tolerated\n2 = SIGNIFICANT CONCERN - Persistent irritation but not priority enough to act\n3 = ADEQUATE - Acknowledged problem with moderate pain\n4 = STRONG - Urgent ache; actively seeking solutions, significant daily cost\n5 = EXCEPTIONAL - Hair on fire; drop everything to solve this now"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'WHAT THE COMPANY WILL MAKE:\\n' + map['what_company_will_make'] + '\\n\\nWHY THE FOUNDER PICKED THIS IDEA:\\n' + map['why_pick_idea']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "1 - CRITICAL WEAKNESS: Background noise problem. Barely noticed, easily tolerated, no urgency to solve."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "2 - SIGNIFICANT CONCERN: Persistent irritation but not priority enough to take action. Occasional friction."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "3 - ADEQUATE: Acknowledged problem with moderate pain. Some willingness to seek solutions."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "4 - STRONG: Urgent ache. Actively seeking solutions, significant daily cost, clear consequences."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "5 - EXCEPTIONAL: Hair on fire problem. Drop everything to solve this now. Severe, frequent, urgent."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 1 + o['scores'][1] * 2 + o['scores'][2] * 3 + o['scores'][3] * 4 + o['scores'][4] * 5 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing SOLUTION DIRECTNESS. Evaluate whether the solution directly addresses root causes rather than just symptoms.\n\nConsider:\n- Does the solution attack the fundamental cause of the problem, or merely treat symptoms?\n- Given the problem as described, does this solution feel like the obvious, inevitable answer?\n- Is the mechanism by which the solution solves the problem immediately clear?\n- Does the solution's scope match the problem's scope appropriately?\n- Can you explain in one sentence why this solution solves this problem?\n\nKey signals:\n- Solution eliminates the source of pain = higher score\n- Clear, transparent mechanism = higher score\n- Solution feels inevitable given the problem = higher score\n- Appropriate scope matching = higher score\n- Solution treats symptoms rather than causes = lower score\n- Opaque or complex causal chain = lower score\n- Solution requires logical leaps to connect to problem = lower score\n- Oversized or undersized solution for the problem = lower score\n\nRate on a 5-point scale:\n1 = CRITICAL WEAKNESS - Solution doesn't address the stated problem; severe mismatch\n2 = SIGNIFICANT CONCERN - Indirect solution that treats symptoms; requires explanation\n3 = ADEQUATE - Reasonable solution but not the obvious answer\n4 = STRONG - Direct solution with clear mechanism; logical fit\n5 = EXCEPTIONAL - Inevitable, elegant solution that feels like the natural inverse of the problem"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'WHAT THE COMPANY WILL MAKE:\\n' + map['what_company_will_make'] + '\\n\\nWHY THE FOUNDER PICKED THIS IDEA:\\n' + map['why_pick_idea']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "1 - CRITICAL WEAKNESS: Solution doesn't address the stated problem. Severe mismatch or no logical connection."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "2 - SIGNIFICANT CONCERN: Indirect solution that treats symptoms. Requires multi-step reasoning to connect."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "3 - ADEQUATE: Reasonable solution but not the obvious answer. Some scope or mechanism issues."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "4 - STRONG: Direct solution with clear mechanism. Logical, straightforward fit to the problem."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "5 - EXCEPTIONAL: Inevitable, elegant solution. Feels like the natural inverse of the problem."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 1 + o['scores'][1] * 2 + o['scores'][2] * 3 + o['scores'][3] * 4 + o['scores'][4] * 5 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing FOUNDER DOMAIN EXPERTISE. Evaluate whether the founder's reasoning reveals deep understanding and personal connection to the problem space.\n\nConsider:\n- Does the 'why_pick_idea' reveal firsthand experience with the problem?\n- Does the reasoning show awareness of subtleties, edge cases, and non-obvious dynamics?\n- Does the founder use insider vocabulary natural to the problem domain?\n- Does the founder know what has been tried before and why it failed?\n- Does the reasoning contain genuine insights that would surprise outsiders?\n- Is the personal connection authentic or manufactured for market opportunity?\n\nKey signals:\n- Personal narratives ('when I was doing X, I encountered Y') = higher score\n- Nuanced understanding of edge cases = higher score\n- Domain-specific vocabulary used naturally = higher score\n- Awareness of failed previous attempts = higher score\n- High density of non-obvious insights = higher score\n- Desk research language ('I discovered that...') = lower score\n- Surface-level observations = lower score\n- Generic reasoning without domain depth = lower score\n- Market-driven motivation ('big opportunity') = lower score\n\nRate on a 5-point scale:\n1 = CRITICAL WEAKNESS - Clear outsider with no domain understanding\n2 = SIGNIFICANT CONCERN - Surface-level research without real expertise\n3 = ADEQUATE - Some domain familiarity but not deep insider knowledge\n4 = STRONG - Clear firsthand experience with nuanced understanding\n5 = EXCEPTIONAL - Deep insider with authentic connection and rare insights"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'WHAT THE COMPANY WILL MAKE:\\n' + map['what_company_will_make'] + '\\n\\nWHY THE FOUNDER PICKED THIS IDEA:\\n' + map['why_pick_idea']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "1 - CRITICAL WEAKNESS: Clear outsider with no domain understanding. Generic reasoning without expertise."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "2 - SIGNIFICANT CONCERN: Surface-level research without real expertise. Desk research language."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "3 - ADEQUATE: Some domain familiarity but not deep insider knowledge. Plausible but not convincing."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "4 - STRONG: Clear firsthand experience with nuanced understanding. Insider vocabulary and awareness."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "5 - EXCEPTIONAL: Deep insider with authentic connection and rare insights. Would be recognized as peer."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 1 + o['scores'][1] * 2 + o['scores'][2] * 3 + o['scores'][3] * 4 + o['scores'][4] * 5 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing SOLUTION ELEGANCE. Evaluate whether the solution feels like the logical, inevitable answer with appropriate simplicity.\n\nConsider:\n- Can the solution be described simply, even if implementation is complex?\n- Does the solution accomplish its goal with minimal moving parts?\n- Does the solution feel native to the problem space rather than imported from elsewhere?\n- Does the solution work the way its users think?\n- Does this solution feel 'obvious in hindsight' once you hear it?\n\nKey signals:\n- Solution expressible in one clear sentence = higher score\n- Minimal, efficient mechanism = higher score\n- Natural fit for the problem domain = higher score\n- Aligned with user mental models = higher score\n- 'Of course!' reaction = higher score\n- Complex explanation required = lower score\n- Over-engineered with unnecessary parts = lower score\n- Generic framework applied to specific problem = lower score\n- Requires users to change how they think = lower score\n- Feels 'clever' rather than 'inevitable' = lower score\n\nRate on a 5-point scale:\n1 = CRITICAL WEAKNESS - Convoluted, over-engineered, or fundamentally misaligned solution\n2 = SIGNIFICANT CONCERN - Clunky solution that requires excessive explanation\n3 = ADEQUATE - Workable solution but lacks elegance or natural fit\n4 = STRONG - Clean, efficient solution with good domain fit\n5 = EXCEPTIONAL - Beautifully simple, inevitable solution that feels 'obvious in hindsight'"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'WHAT THE COMPANY WILL MAKE:\\n' + map['what_company_will_make'] + '\\n\\nWHY THE FOUNDER PICKED THIS IDEA:\\n' + map['why_pick_idea']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "1 - CRITICAL WEAKNESS: Convoluted, over-engineered, or fundamentally misaligned solution."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "2 - SIGNIFICANT CONCERN: Clunky solution that requires excessive explanation to understand."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "3 - ADEQUATE: Workable solution but lacks elegance or natural fit to the domain."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "4 - STRONG: Clean, efficient solution with good domain fit and clear mechanism."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "5 - EXCEPTIONAL: Beautifully simple, inevitable solution. Obvious in hindsight."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 1 + o['scores'][1] * 2 + o['scores'][2] * 3 + o['scores'][3] * 4 + o['scores'][4] * 5 for o in output])"
+      }
+    }
+  ],
+  "output_length": {
+    "$starlark": "len(input['items'])"
+  },
+  "input_split": {
+    "$starlark": "[{'items': [item]} for item in input['items']]"
+  },
+  "input_merge": {
+    "$starlark": "{'items': [sub['items'][0] for sub in input]}"
+  }
+}
